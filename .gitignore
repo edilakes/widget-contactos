@@ -1,0 +1,11 @@
+# Archivos generados por el widget (no subir al repositorio)
+data/*.json
+data/*.vcf
+*.accdb
+*.sqlite
+*.log
+*.tmp
+*.bak
+.DS_Store
+Thumbs.db
+node_modules/
