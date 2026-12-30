@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<title>Gestor de Contactos</title>
+<style>
+  body{font-family:Arial,Helvetica,sans-serif;margin:12px;}
+  h2{color:#005ea5;margin-bottom:8px;}
+  table{width:100%;border-collapse:collapse;margin-top:8px;}
+  th,td{border:1px solid #cfd8dc;padding:6px 8px;text-align:left;font-size:.9rem;}
+  th{background:#e9ecef;}
+  button{background:#005ea5;color:#fff;border:none;padding:6px 12px;border-radius:4px;cursor:pointer;font-size:.9rem;margin-bottom:8px;}
+  .search{width:250px;padding:6px 8px;border:1px solid #cfd8dc;border-radius:4px;margin-bottom:8px;}
+  .msg{margin:8px 0;padding:6px;border-radius:4px;display:none;}
+  .msg.ok{background:#d4edda;color:#155724;border:1px solid #c3e6cb;}
+  .msg.err{background:#f8d7da;color:#721c24;border:1px solid #f5c6cb;}
+  td.actions a{margin-right:6px;text-decoration:none;}
+  td.actions a.edit{color:#198754;}
+  td.actions a.del{color:#dc3545;}
+  a[href^="mailto:"], a[href^="tel:"]{color:#005ea5;text-decoration:underline;}
+</style>
+</head>
+<body>
+
+<h2>Gestor de Contactos</h2>
+
+<input type="text" id="cmBuscar" class="search" placeholder="Buscar por nombre, cargo, email u organizacion...">
+<button id="cmExportar">Exportar JSON</button>
+<button id="cmExportarVcf">Exportar vCard (.vcf)</button>
+<button id="cmImportarBtn">Importar JSON (archivo)</button>
+<input type="file" id="cmImportar" accept=".json" style="display:none;">
+<button id="cmVaciar">Vaciar todo</button>
+
+<button type="button" id="cmNuevo" style="margin-bottom:12px;">+ Anadir contacto</button>
+
+<table id="cmTabla">
+  <thead>
+    <tr><th>Nombre</th><th>Cargo</th><th>Email</th><th>Telefono</th><th>Organizacion</th><th style="width:110px;">Acciones</th></tr>
+  </thead>
+  <tbody id="cmCuerpo"></tbody>
+</table>
+
+<div id="cmVacio" class="cm-empty">No hay contactos registrados.</div>
+
+<div id="cmMsg" class="msg"></div>
+
+<script>
+const SEED = [];
+const KEY = 'gestor...eder';
+
+let contacts = loadContacts();
+
+function loadContacts(){
+  const raw = localStorage.getItem(KEY);
+  return raw ? JSON.parse(raw) : SEED.slice();
+}
+function saveContacts(arr){
+  localStorage.setItem(KEY,JSON.stringify(arr));
+  show('Cambios guardados localmente','ok');
+}
+
+function show(msg,type){
+  const m = document.getElementById('cmMsg');
+  m.className = 'msg '+type;
+  m.textContent = msg;
+  m.style.display = 'block';
+  setTimeout(()=>m.style.display='none',3000);
+}
+function esc(t){return (t||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');}
+
+function render(){
+  const tbody = document.getElementById('cmCuerpo');
+  tbody.innerHTML = '';
+  const q = document.getElementById('cmBuscar').value.trim().toLowerCase();
+  let filtered = contacts;
+  if(q !== ''){
+    const terms = q.split(/\s+/);
+    filtered = contacts.filter(c=>{
+      return terms.every(t=>['nombre','cargo','email','telefono','organizacion'].some(f=>(c[f]||'').toLowerCase().includes(t)));
+    });
+  }
+  if(filtered.length===0){
+    document.getElementById('cmVacio').style.display='block';
+    document.getElementById('cmCuerpo').style.display='none';
+    return;
+  }
+  document.getElementById('cmVacio').style.display='none';
+  document.getElementById('cmCuerpo').style.display='';
+  filtered.forEach(c=>{
+    const tr = document.createElement('tr');
+    tr.innerHTML = `
+      <td>${esc(c.nombre)}</td>
+      <td>${esc(c.cargo)}</td>
+      <td><a href="mailto:${esc(c.email)}">${esc(c.email)}</a></td>
+      <td><a href="tel:${esc(c.telefono)}">${esc(c.telefono)}</a></td>
+      <td>${esc(c.organizacion)}</td>
+      <td class="actions">
+        <a href="#" class="edit" onclick="app.edit(${c.id});return false">Editar</a>
+        <a href="#" class="del" onclick="app.del(${c.id});return false">Eliminar</a>
+      </td>`;
+    tbody.appendChild(tr);
+  });
+}
+
+window.app = {
+  add(){
+    const n = prompt('Nombre del nuevo contacto');
+    if(!n) return;
+    contacts.push({id:Date.now(), nombre:n, cargo:'', email:'', telefono:'', organizacion:''});
+    saveContacts(contacts); render();
+  },
+  edit(id){
+    const c = contacts.find(x=>x.id===id);
+    if(!c) return;
+    const n = prompt('Nombre:', c.nombre||'');
+    if(n===null) return;
+    const cg = prompt('Cargo:', c.cargo||'');
+    if(cg===null) return;
+    const em = prompt('Email:', c.email||'');
+    if(em===null) return;
+    const tf = prompt('Telefono:', c.telefono||'');
+    if(tf===null) return;
+    const og = prompt('Organizacion:', c.organizacion||'');
+    if(og===null) return;
+    c.nombre=n; c.cargo=cg; c.email=em; c.telefono=tf; c.organizacion=og;
+    saveContacts(contacts); render();
+  },
+  del(id){
+    if(!confirm('Eliminar este contacto?')) return;
+    contacts = contacts.filter(c=>c.id!==id);
+    saveContacts(contacts); render();
+  },
+  export(){
+    const blob = new Blob([JSON.stringify(contacts,null,2)],{type:'application/json'});
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href=url; a.download='contactos.json'; a.click();
+    URL.revokeObjectURL(url);
+    show('Exportado contactos.json','ok');
+  },
+  exportVcf(){
+    const vcf = contactsToVcf(contacts);
+    const blob = new Blob([vcf],{type:'text/vcard'});
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href=url; a.download='contactos.vcf'; a.click();
+    URL.revokeObjectURL(url);
+    show('Exportado contactos.vcf','ok');
+  },
+  import(file){
+    if(!file){ alert('No se selecciono archivo.'); return; }
+    const reader = new FileReader();
+    reader.onload = e=>{
+      try{
+        const data = JSON.parse(e.target.result);
+        if(!Array.isArray(data)) throw new Error('El JSON no es un array.');
+        contacts = data;
+        saveContacts(contacts);
+        render();
+        show('Importados '+data.length+' contactos (JSON)','ok');
+      }catch(err){
+        console.error('Error importando JSON:',err);
+        show('Error al importar JSON: '+err.message,'err');
+      }
+    };
+    reader.onerror = e=>{
+      show('Error al leer el archivo','err');
+    };
+    reader.readAsText(file);
+  },
+  vaciar(){
+    if(!confirm('Borrar todos los contactos?')) return;
+    contacts = [];
+    saveContacts(contacts);
+    render();
+  }
+};
+
+document.getElementById('cmNuevo').addEventListener('click',()=>app.add());
+document.getElementById('cmBuscar').addEventListener('input',render);
+document.getElementById('cmExportar').addEventListener('click',()=>app.export());
+document.getElementById('cmExportarVcf').addEventListener('click',()=>app.exportVcf());
+document.getElementById('cmImportarBtn').addEventListener('click',()=>document.getElementById('cmImportar').click());
+document.getElementById('cmImportar').addEventListener('change',e=>{
+  if(e.target.files[0]) app.import(e.target.files[0]);
+  e.target.value='';
+});
+document.getElementById('cmVaciar').addEventListener('click',()=>app.vaciar());
+
+render();
+</script>
+
+</body>
+</html>
