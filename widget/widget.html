@@ -2,51 +2,84 @@
 <html lang="es">
 <head>
 <meta charset="UTF-8">
-<title>Gestor de Contactos</title>
+<title>Contactos - Gestor de Contactos</title>
 <style>
-  body{font-family:Arial,Helvetica,sans-serif;margin:12px;}
-  h2{color:#005ea5;margin-bottom:8px;}
-  table{width:100%;border-collapse:collapse;margin-top:8px;}
-  th,td{border:1px solid #cfd8dc;padding:6px 8px;text-align:left;font-size:.9rem;}
-  th{background:#e9ecef;}
-  button{background:#005ea5;color:#fff;border:none;padding:6px 12px;border-radius:4px;cursor:pointer;font-size:.9rem;margin-bottom:8px;}
-  .search{width:250px;padding:6px 8px;border:1px solid #cfd8dc;border-radius:4px;margin-bottom:8px;}
-  .msg{margin:8px 0;padding:6px;border-radius:4px;display:none;}
+  body{font-family:Arial,Helvetica,sans-serif;margin:0;padding:0;color:#2c3e50;font-size:13px;}
+  h2{font-size:20px;margin:0;font-weight:bold;}
+  .widget{width:960px;height:540px;box-sizing:border-box;overflow:hidden;background:#f7fbf8;}
+  .header{height:56px;background:#0b4c1a;color:#fff;padding:12px 24px;display:flex;flex-direction:column;}
+  .header .title{font-size:20px;font-weight:bold;line-height:1;}
+  .header .sub{font-size:12px;color:#c4ddca;margin-top:4px;}
+  .sidebar{width:200px;float:left;height:calc(100% - 56px);background:#eaeef2;padding-top:12px;box-sizing:border-box;}
+  .sidebar ul{list-style:none;margin:0;padding:0 12px;}
+  .sidebar li{padding:8px 0;border-bottom:1px solid #d4dbe0;cursor:pointer;}
+  .sidebar li.active{background:#d4dbe0;}
+  .sidebar li:first-child{background:#d4dbe0;}
+  .main{margin-left:200px;height:calc(100% - 56px);padding:16px;box-sizing:border-box;overflow:auto;}
+  .toolbar{margin-bottom:16px;}
+  .search{width:260px;padding:6px 8px;border:1px solid #bdc3c7;border-radius:4px;}
+  .btn-add{float:right;background:#087021;color:#fff;border:none;padding:6px 12px;border-radius:4px;cursor:pointer;}
+  table{width:100%;border-collapse:collapse;}
+  th,td{border:1px solid #cfd8dc;padding:6px 8px;text-align:left;font-size:12px;}
+  th{background:#e9ecef;font-weight:bold;color:#7f8c8d;}
+  tr:nth-child(even){background:#ffffff;}
+  tr:hover{background:#f4f6f8;}
+  a[href^="mailto:"],a[href^="tel:"]{color:#087021;text-decoration:none;}
+  .msg{margin-top:12px;padding:8px;border-radius:4px;display:none;}
   .msg.ok{background:#d4edda;color:#155724;border:1px solid #c3e6cb;}
   .msg.err{background:#f8d7da;color:#721c24;border:1px solid #f5c6cb;}
-  td.actions a{margin-right:6px;text-decoration:none;}
-  td.actions a.edit{color:#198754;}
-  td.actions a.del{color:#dc3545;}
-  a[href^="mailto:"], a[href^="tel:"]{color:#005ea5;text-decoration:underline;}
+  .empty{color:#95a5a6;margin-top:24px;}
 </style>
 </head>
 <body>
 
-<h2>Gestor de Contactos</h2>
+<div class="widget">
+  <div class="header">
+    <div class="title">Contactos</div>
+    <div class="sub">Gestor de contactos para proyectos FEDER</div>
+  </div>
 
-<input type="text" id="cmBuscar" class="search" placeholder="Buscar por nombre, cargo, email u organizacion...">
+  <div class="sidebar">
+    <ul>
+      <li class="active">Lista de contactos</li>
+      <li>Contactos recientes</li>
+      <li>Favoritos</li>
+      <li>Grupos</li>
+    </ul>
+  </div>
+
+  <div class="main">
+    <div class="toolbar">
+      <input type="text" id="cmBuscar" class="search" placeholder="Buscar contacto...">
+      <button id="cmNuevo" class="btn-add">Anadir</button>
+    </div>
+
+    <table id="cmTabla">
+      <thead>
+        <tr>
+          <th>Contacto</th>
+          <th>Email</th>
+          <th>Telefono</th>
+          <th>Organizacion</th>
+          <th style="width:110px;">Acciones</th>
+        </tr>
+      </thead>
+      <tbody id="cmCuerpo"></tbody>
+    </table>
+
+    <div id="cmVacio" class="empty">No hay contactos registrados.</div>
+    <div id="cmMsg" class="msg"></div>
+  </div>
+</div>
+
 <button id="cmExportar">Exportar JSON</button>
 <button id="cmExportarVcf">Exportar vCard (.vcf)</button>
-<button id="cmImportarBtn">Importar JSON (archivo)</button>
-<input type="file" id="cmImportar" accept=".json" style="display:none;">
+<button id="cmImportarBtn">Importar JSON (pegar)</button>
 <button id="cmVaciar">Vaciar todo</button>
-
-<button type="button" id="cmNuevo" style="margin-bottom:12px;">+ Anadir contacto</button>
-
-<table id="cmTabla">
-  <thead>
-    <tr><th>Nombre</th><th>Cargo</th><th>Email</th><th>Telefono</th><th>Organizacion</th><th style="width:110px;">Acciones</th></tr>
-  </thead>
-  <tbody id="cmCuerpo"></tbody>
-</table>
-
-<div id="cmVacio" class="cm-empty">No hay contactos registrados.</div>
-
-<div id="cmMsg" class="msg"></div>
 
 <script>
 const SEED = [];
-const KEY = 'gestor...eder';
+const KEY='gestor...eder';
 
 let contacts = loadContacts();
 
@@ -68,6 +101,58 @@ function show(msg,type){
 }
 function esc(t){return (t||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');}
 
+function addContactRow(c){
+  const tr = document.createElement('tr');
+
+  const tdNombre = document.createElement('td');
+  tdNombre.textContent = c.nombre || '';
+  tr.appendChild(tdNombre);
+
+  const tdEmail = document.createElement('td');
+  if(c.email){
+    const a = document.createElement('a');
+    a.href = 'mailto:'+encodeURIComponent(c.email);
+    a.textContent = c.email;
+    a.style.color='#005ea5';
+    tdEmail.appendChild(a);
+  } else { tdEmail.textContent=''; }
+  tr.appendChild(tdEmail);
+
+  const tdTel = document.createElement('td');
+  if(c.telefono){
+    const a = document.createElement('a');
+    a.href = 'tel:'+encodeURIComponent(c.telefono);
+    a.textContent = c.telefono;
+    a.style.color='#005ea5';
+    tdTel.appendChild(a);
+  } else { tdTel.textContent=''; }
+  tr.appendChild(tdTel);
+
+  const tdOrg = document.createElement('td');
+  tdOrg.textContent = c.organizacion || '';
+  tr.appendChild(tdOrg);
+
+  const tdAcc = document.createElement('td');
+  tdAcc.className = 'actions';
+
+  const aEdit = document.createElement('a');
+  aEdit.href = '#';
+  aEdit.className = 'edit';
+  aEdit.textContent = 'Editar';
+  aEdit.onclick = function(){ app.edit(c.id); return false; };
+  tdAcc.appendChild(aEdit);
+
+  const aDel = document.createElement('a');
+  aDel.href = '#';
+  aDel.className = 'del';
+  aDel.textContent = 'Eliminar';
+  aDel.onclick = function(){ app.del(c.id); return false; };
+  tdAcc.appendChild(aDel);
+
+  tr.appendChild(tdAcc);
+  return tr;
+}
+
 function render(){
   const tbody = document.getElementById('cmCuerpo');
   tbody.innerHTML = '';
@@ -87,18 +172,7 @@ function render(){
   document.getElementById('cmVacio').style.display='none';
   document.getElementById('cmCuerpo').style.display='';
   filtered.forEach(c=>{
-    const tr = document.createElement('tr');
-    tr.innerHTML = `
-      <td>${esc(c.nombre)}</td>
-      <td>${esc(c.cargo)}</td>
-      <td><a href="mailto:${esc(c.email)}">${esc(c.email)}</a></td>
-      <td><a href="tel:${esc(c.telefono)}">${esc(c.telefono)}</a></td>
-      <td>${esc(c.organizacion)}</td>
-      <td class="actions">
-        <a href="#" class="edit" onclick="app.edit(${c.id});return false">Editar</a>
-        <a href="#" class="del" onclick="app.del(${c.id});return false">Eliminar</a>
-      </td>`;
-    tbody.appendChild(tr);
+    tbody.appendChild(addContactRow(c));
   });
 }
 
@@ -147,26 +221,19 @@ window.app = {
     URL.revokeObjectURL(url);
     show('Exportado contactos.vcf','ok');
   },
-  import(file){
-    if(!file){ alert('No se selecciono archivo.'); return; }
-    const reader = new FileReader();
-    reader.onload = e=>{
-      try{
-        const data = JSON.parse(e.target.result);
-        if(!Array.isArray(data)) throw new Error('El JSON no es un array.');
-        contacts = data;
-        saveContacts(contacts);
-        render();
-        show('Importados '+data.length+' contactos (JSON)','ok');
-      }catch(err){
-        console.error('Error importando JSON:',err);
-        show('Error al importar JSON: '+err.message,'err');
-      }
-    };
-    reader.onerror = e=>{
-      show('Error al leer el archivo','err');
-    };
-    reader.readAsText(file);
+  import(){
+    const txt = prompt('Pega aqui el texto JSON y pulsa Aceptar:');
+    if(!txt) return;
+    try{
+      const data = JSON.parse(txt);
+      if(!Array.isArray(data)) throw new Error('No es un array.');
+      contacts = data;
+      saveContacts(contacts);
+      render();
+      show('Importados '+data.length+' contactos (JSON)','ok');
+    }catch(e){
+      show('Error al importar JSON: '+e.message,'err');
+    }
   },
   vaciar(){
     if(!confirm('Borrar todos los contactos?')) return;
@@ -176,15 +243,31 @@ window.app = {
   }
 };
 
+/* vCard helpers */
+function vcfEsc(t){return (t||'').replace(/\\/g,'\\\\').replace(/,/g,'\\,').replace(/;/g,'\\;').replace(/\n/g,'\\n');}
+function contactsToVcf(arr){
+  return arr.map(c=>{
+    const lines = [
+      'BEGIN:VCARD',
+      'VERSION:3.0',
+      'FN:'+vcfEsc(c.nombre),
+      'N:'+vcfEsc(c.nombre)+';;;',
+      c.cargo ? 'TITLE:'+vcfEsc(c.cargo) : '',
+      c.email ? 'EMAIL;TYPE=INTERNET:'+vcfEsc(c.email) : '',
+      c.telefono ? 'TEL;TYPE=WORK,VOICE:'+vcfEsc(c.telefono) : '',
+      c.organizacion ? 'ORG:'+vcfEsc(c.organizacion) : '',
+      'UID:'+c.id,
+      'END:VCARD'
+    ].filter(Boolean);
+    return lines.join('\r\n');
+  }).join('\r\n')+'\r\n';
+}
+
 document.getElementById('cmNuevo').addEventListener('click',()=>app.add());
 document.getElementById('cmBuscar').addEventListener('input',render);
 document.getElementById('cmExportar').addEventListener('click',()=>app.export());
 document.getElementById('cmExportarVcf').addEventListener('click',()=>app.exportVcf());
-document.getElementById('cmImportarBtn').addEventListener('click',()=>document.getElementById('cmImportar').click());
-document.getElementById('cmImportar').addEventListener('change',e=>{
-  if(e.target.files[0]) app.import(e.target.files[0]);
-  e.target.value='';
-});
+document.getElementById('cmImportarBtn').addEventListener('click',()=>app.import());
 document.getElementById('cmVaciar').addEventListener('click',()=>app.vaciar());
 
 render();
